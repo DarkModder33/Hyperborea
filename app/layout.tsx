@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     title: 'TradeHax | Repairs, websites, lessons',
     description: 'Instant estimates. Clear scope. Remote and mail-in.',
     url: SITE_URL,
-    siteName: SITE_NAME,
+    siteName: 'TradeHax',
     locale: 'en_US',
     type: 'website',
     images: [{ url: defaultOg, width: 1200, height: 630, alt: 'TradeHax' }]
@@ -64,6 +64,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="dark">
       <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4900992244010733"
+          crossOrigin="anonymous"
+        />
         <Plausible />
         <JsonLd />
       </head>
