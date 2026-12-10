@@ -35,6 +35,14 @@ export default function Footer() {
           <a className="block text-white/70 transition hover:text-[#00ff9f]" href="/contact">
             Contact
           </a>
+          <a
+            className="block font-medium text-[#00ff9f] transition hover:text-white"
+            href="https://tradehaxai.tech"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            TradeHax AI →
+          </a>
         </div>
         <div className="space-y-2 text-sm">
           <p className="text-xs uppercase tracking-[0.14em] text-white/35">Legal & social</p>
