@@ -143,7 +143,8 @@ function frame(title, subtitle, badge) {
 }
 
 async function writePng(filename, element) {
-  const { ImageResponse } = await import('next/og');
+  // Node ESM requires the .js extension for next/og
+  const { ImageResponse } = await import('next/og.js');
   const res = new ImageResponse(element, {
     width: 1200,
     height: 630
@@ -193,9 +194,7 @@ async function main() {
   for (const post of insights) {
     await writePng(
       `insight-${post.slug}.png`,
-      frame(post.title, 'TradeHax Insights',
-        post.category
-      )
+      frame(post.title, 'TradeHax Insights', post.category)
     );
   }
 
