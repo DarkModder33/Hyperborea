@@ -8,7 +8,8 @@ import {
   Zap,
   Calendar,
   Bot,
-  TrendingUp
+  TrendingUp,
+  ExternalLink
 } from 'lucide-react';
 import Nav from './components/Nav';
 import Footer from './components/Footer';
@@ -44,6 +45,24 @@ export default function Home() {
         <Marquee />
       </div>
 
+      {/* Cross-link to TradeHax AI product */}
+      <div className="border-b border-[#00ff9f]/20 bg-[#00ff9f]/[0.07] px-5 py-3">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
+          <p className="text-center text-sm text-white/80 sm:text-left">
+            <span className="font-semibold text-[#00ff9f]">TradeHax AI</span>
+            {' — '}free options flow, dark pool, gamma & AI market intel
+          </p>
+          <a
+            href="https://tradehaxai.tech"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#00ff9f]/40 bg-[#00ff9f]/15 px-4 py-1.5 text-sm font-medium text-[#00ff9f] transition hover:bg-[#00ff9f]/25"
+          >
+            Open tradehaxai.tech <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+
       {/* Hero — outcomes */}
       <section className="px-5 pb-14 pt-10 sm:pt-14">
         <div className="mx-auto max-w-3xl text-center">
@@ -67,6 +86,14 @@ export default function Home() {
             </a>
             <a href="#flagship" className="btn-ghost">
               See flagship offer
+            </a>
+            <a
+              href="https://tradehaxai.tech"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-ghost"
+            >
+              TradeHax AI <ExternalLink className="h-4 w-4" />
             </a>
           </div>
         </div>
