@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import AnalyticsProvider from './components/AnalyticsProvider';
 import StickyCta from './components/StickyCta';
-import Plausible from './components/Plausible';
+import GTM from './components/GTM';
 import JsonLd from './components/JsonLd';
 import CommandPalette from './components/CommandPalette';
 import { SITE_NAME, SITE_URL, ogImageFor } from '../lib/seo';
@@ -69,7 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4900992244010733"
           crossOrigin="anonymous"
         />
-        <Plausible />
+        <GTM />
         <JsonLd />
       </head>
       <body className="relative min-h-screen antialiased pb-20 md:pb-0">
