@@ -12,18 +12,20 @@ const defaultOg = ogImageFor('/');
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'TradeHax | Tech repairs, websites & remote lessons',
+    default: 'TradeHax | Websites, automation & Care for service businesses',
     template: '%s | TradeHax'
   },
   description:
-    'Get an instant estimate for phone and laptop repair ($50–200), websites from $299, Care retainers $250/mo, and remote guitar lessons. Greater Philadelphia and remote worldwide.',
+    'We build revenue-generating websites, automations, and business systems. Flagship Growth System $1,500–$5,000. Care from $250/mo. Greater Philadelphia and remote.',
   keywords: [
     'phone repair Philadelphia',
     'mail-in phone repair',
     'data recovery',
     'custom website development',
     'remote guitar lessons',
-    'TradeHax'
+    'TradeHax',
+    'website automation',
+    'service business website'
   ],
   authors: [{ name: "Michael O'Flaherty", url: SITE_URL }],
   creator: 'TradeHax',
@@ -43,18 +45,27 @@ export const metadata: Metadata = {
   },
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: 'TradeHax | Repairs, websites, lessons',
-    description: 'Instant estimates. Clear scope. Remote and mail-in.',
+    title: 'TradeHax | Websites, automation & Care for service businesses',
+    description:
+      'We build revenue-generating websites, automations, and business systems. Flagship Growth System $1,500–$5,000. Care from $250/mo. Greater Philadelphia and remote.',
     url: SITE_URL,
     siteName: 'TradeHax',
     locale: 'en_US',
     type: 'website',
-    images: [{ url: defaultOg, width: 1200, height: 630, alt: 'TradeHax' }]
+    images: [
+      {
+        url: defaultOg,
+        width: 1200,
+        height: 630,
+        alt: 'TradeHax | Websites, automation & Care for service businesses'
+      }
+    ]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'TradeHax | Tech repairs & custom builds',
-    description: 'Instant estimates. Clear scope.',
+    title: 'TradeHax | Websites, automation & Care for service businesses',
+    description:
+      'We build revenue-generating websites, automations, and business systems. Flagship Growth System $1,500–$5,000. Care from $250/mo. Greater Philadelphia and remote.',
     images: [defaultOg]
   },
   formatDetection: { email: false, address: false, telephone: false }
