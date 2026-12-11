@@ -2,15 +2,19 @@
  * Build-time Open Graph images (static export compatible).
  * 1200×630, safe margins, high-contrast ink + gold/mint brand system.
  * Run: npm run generate-og  (also runs automatically on npm run build)
+ *
+ * Windows note: next/og ESM resolution is flaky — we try several import paths.
  */
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 import { createElement } from 'react';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
 const outDir = join(root, 'public', 'og');
+const require = createRequire(import.meta.url);
 
 const insights = [
   {
@@ -46,7 +50,6 @@ function frame(title, subtitle, badge) {
         position: 'relative'
       }
     },
-    // Ambient glows
     createElement('div', {
       style: {
         position: 'absolute',
@@ -55,7 +58,6 @@ function frame(title, subtitle, badge) {
           'radial-gradient(ellipse 70% 55% at 10% 15%, rgba(0,255,159,0.12) 0%, transparent 50%), radial-gradient(ellipse 55% 45% at 90% 85%, rgba(168,85,247,0.10) 0%, transparent 50%)'
       }
     }),
-    // Header: mark + wordmark
     createElement(
       'div',
       {
@@ -100,7 +102,6 @@ function frame(title, subtitle, badge) {
         )
       )
     ),
-    // Title block
     createElement(
       'div',
       {
@@ -158,7 +159,6 @@ function frame(title, subtitle, badge) {
           )
         : null
     ),
-    // Footer
     createElement(
       'div',
       {
@@ -185,8 +185,30 @@ function frame(title, subtitle, badge) {
   );
 }
 
-async function writePng(filename, element) {
-  const { ImageResponse } = await import('next/og.js');
+async function loadImageResponse() {
+  const attempts = [
+    async () => (await import('next/og.js')).ImageResponse,
+    async () => (await import('next/og')).ImageResponse,
+    async () => require('next/dist/compiled/@vercel/og').ImageResponse,
+    async () => require('@vercel/og').ImageResponse
+  ];
+  const errors = [];
+  for (const attempt of attempts) {
+    try {
+      const ImageResponse = await attempt();
+      if (typeof ImageResponse === 'function') return ImageResponse;
+    } catch (err) {
+      errors.push(err && err.message ? err.message : String(err));
+    }
+  }
+  throw new Error(
+    'Could not load ImageResponse from next/og. Tried next/og.js, next/og, next/dist/compiled/@vercel/og, @vercel/og.\n' +
+      errors.map((e, i) => `  ${i + 1}. ${e}`).join('\n') +
+      '\n\nFallback: copy a pre-made 1200x630 PNG to public/og/default.png and re-run the build without generate-og, or install @vercel/og.'
+  );
+}
+
+async function writePng(filename, element, ImageResponse) {
   const res = new ImageResponse(element, {
     width: 1200,
     height: 630
@@ -199,13 +221,16 @@ async function writePng(filename, element) {
 async function main() {
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
 
+  const ImageResponse = await loadImageResponse();
+
   await writePng(
     'default.png',
     frame(
       'Websites, automations & Care that get you more booked work.',
       'Growth System $1,500–$5,000 · Care from $250/mo · Greater Philadelphia + remote',
       'PREMIER EXECUTION'
-    )
+    ),
+    ImageResponse
   );
 
   await writePng(
@@ -214,31 +239,44 @@ async function main() {
       'Work that ships. Systems that stay up.',
       'Growth System · Builds from $499 · Care retainers · Repairs',
       'SERVICES'
-    )
+    ),
+    ImageResponse
   );
 
   await writePng(
     'care.png',
-    frame('Care retainer — from $250 / mo', 'Priority fixes, uptime checks, small updates. Compounding after launch.', 'RECURRING')
+    frame(
+      'Care retainer — from $250 / mo',
+      'Priority fixes, uptime checks, small updates. Compounding after launch.',
+      'RECURRING'
+    ),
+    ImageResponse
   );
 
   await writePng(
     'portfolio.png',
-    frame('Proof over pitch decks.', 'Problem · range · result — same standard as this site.', 'PORTFOLIO')
+    frame('Proof over pitch decks.', 'Problem · range · result — same standard as this site.', 'PORTFOLIO'),
+    ImageResponse
   );
 
   await writePng(
     'contact.png',
-    frame('Request a written scope.', '24h reply target · Greater Philadelphia + worldwide', 'CONTACT')
+    frame('Request a written scope.', '24h reply target · Greater Philadelphia + worldwide', 'CONTACT'),
+    ImageResponse
   );
 
   await writePng(
     'insights.png',
-    frame('Guides that rank and convert.', 'Practical posts tied to repairs, builds, and retainers.', 'INSIGHTS')
+    frame('Guides that rank and convert.', 'Practical posts tied to repairs, builds, and retainers.', 'INSIGHTS'),
+    ImageResponse
   );
 
   for (const post of insights) {
-    await writePng(`insight-${post.slug}.png`, frame(post.title, 'TradeHax Insights', post.category));
+    await writePng(
+      `insight-${post.slug}.png`,
+      frame(post.title, 'TradeHax Insights', post.category),
+      ImageResponse
+    );
   }
 
   console.log('Open Graph images generated in public/og/ (1200×630 PNG)');
