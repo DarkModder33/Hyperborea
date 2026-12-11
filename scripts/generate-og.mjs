@@ -1,6 +1,7 @@
 /**
  * Build-time Open Graph images (static export compatible).
- * Uses next/og ImageResponse → writes PNG files under public/og/
+ * 1200×630, safe margins, high-contrast ink + gold/mint brand system.
+ * Run: npm run generate-og  (also runs automatically on npm run build)
  */
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
@@ -39,14 +40,32 @@ function frame(title, subtitle, badge) {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        background: 'linear-gradient(145deg, #030304 0%, #0a0f0c 45%, #12081a 100%)',
+        background: '#0B0D12',
         padding: '64px 72px',
-        fontFamily: 'ui-sans-serif, system-ui, sans-serif'
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+        position: 'relative'
       }
     },
+    // Ambient glows
+    createElement('div', {
+      style: {
+        position: 'absolute',
+        inset: 0,
+        background:
+          'radial-gradient(ellipse 70% 55% at 10% 15%, rgba(0,255,159,0.12) 0%, transparent 50%), radial-gradient(ellipse 55% 45% at 90% 85%, rgba(168,85,247,0.10) 0%, transparent 50%)'
+      }
+    }),
+    // Header: mark + wordmark
     createElement(
       'div',
-      { style: { display: 'flex', alignItems: 'center', gap: '16px' } },
+      {
+        style: {
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px'
+        }
+      },
       createElement(
         'div',
         {
@@ -58,9 +77,10 @@ function frame(title, subtitle, badge) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#000',
+            color: '#0B0D12',
             fontSize: '22px',
-            fontWeight: 800
+            fontWeight: 800,
+            boxShadow: '0 0 28px rgba(0,255,159,0.25)'
           }
         },
         'TH'
@@ -68,13 +88,30 @@ function frame(title, subtitle, badge) {
       createElement(
         'div',
         { style: { display: 'flex', flexDirection: 'column' } },
-        createElement('div', { style: { color: '#f4f4f5', fontSize: '28px', fontWeight: 700 } }, 'TradeHax'),
-        createElement('div', { style: { color: 'rgba(255,255,255,0.45)', fontSize: '18px' } }, 'Hyperion · Execution desk')
+        createElement(
+          'div',
+          { style: { color: '#f4f4f5', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.02em' } },
+          'TradeHax'
+        ),
+        createElement(
+          'div',
+          { style: { color: 'rgba(255,255,255,0.42)', fontSize: '16px', fontWeight: 500 } },
+          'Premier execution · Wealth from shipped work'
+        )
       )
     ),
+    // Title block
     createElement(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '980px' } },
+      {
+        style: {
+          position: 'relative',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '18px',
+          maxWidth: '980px'
+        }
+      },
       badge
         ? createElement(
             'div',
@@ -82,9 +119,9 @@ function frame(title, subtitle, badge) {
               style: {
                 display: 'flex',
                 color: '#00ff9f',
-                fontSize: '18px',
-                fontWeight: 600,
-                letterSpacing: '0.18em',
+                fontSize: '16px',
+                fontWeight: 700,
+                letterSpacing: '0.16em',
                 textTransform: 'uppercase'
               }
             },
@@ -97,9 +134,9 @@ function frame(title, subtitle, badge) {
           style: {
             display: 'flex',
             color: '#ffffff',
-            fontSize: title.length > 48 ? '52px' : '60px',
+            fontSize: title.length > 52 ? '48px' : title.length > 40 ? '54px' : '58px',
             fontWeight: 700,
-            lineHeight: 1.05,
+            lineHeight: 1.06,
             letterSpacing: '-0.03em'
           }
         },
@@ -111,8 +148,8 @@ function frame(title, subtitle, badge) {
             {
               style: {
                 display: 'flex',
-                color: 'rgba(255,255,255,0.55)',
-                fontSize: '26px',
+                color: 'rgba(255,255,255,0.58)',
+                fontSize: '24px',
                 lineHeight: 1.35,
                 maxWidth: '900px'
               }
@@ -121,29 +158,34 @@ function frame(title, subtitle, badge) {
           )
         : null
     ),
+    // Footer
     createElement(
       'div',
       {
         style: {
+          position: 'relative',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           borderTop: '1px solid rgba(255,255,255,0.1)',
-          paddingTop: '28px'
+          paddingTop: '24px'
         }
       },
-      createElement('div', { style: { color: 'rgba(0,255,159,0.9)', fontSize: '22px', fontWeight: 600 } }, 'tradehax.net'),
       createElement(
         'div',
-        { style: { color: 'rgba(255,255,255,0.35)', fontSize: '20px' } },
-        'Repairs · Builds · Care · Lessons'
+        { style: { color: '#00ff9f', fontSize: '22px', fontWeight: 650 } },
+        'tradehax.net'
+      ),
+      createElement(
+        'div',
+        { style: { color: 'rgba(255,255,255,0.38)', fontSize: '18px' } },
+        'Written scope · 24h reply · Founder-led'
       )
     )
   );
 }
 
 async function writePng(filename, element) {
-  // Node ESM requires the .js extension for next/og
   const { ImageResponse } = await import('next/og.js');
   const res = new ImageResponse(element, {
     width: 1200,
@@ -151,7 +193,7 @@ async function writePng(filename, element) {
   });
   const buf = Buffer.from(await res.arrayBuffer());
   writeFileSync(join(outDir, filename), buf);
-  console.log('OG →', filename);
+  console.log('OG →', filename, `(${buf.length} bytes)`);
 }
 
 async function main() {
@@ -160,20 +202,24 @@ async function main() {
   await writePng(
     'default.png',
     frame(
-      'A desk that turns demand into paid scope.',
-      'Instant estimates · Written scope · Remote + mail-in',
+      'Websites, automations & Care that get you more booked work.',
+      'Growth System $1,500–$5,000 · Care from $250/mo · Greater Philadelphia + remote',
       'PREMIER EXECUTION'
     )
   );
 
   await writePng(
     'services.png',
-    frame('Work that ships. Systems that stay up.', 'Repairs $50–200 · Builds from $299 · Care $250/mo', 'SERVICES')
+    frame(
+      'Work that ships. Systems that stay up.',
+      'Growth System · Builds from $499 · Care retainers · Repairs',
+      'SERVICES'
+    )
   );
 
   await writePng(
     'care.png',
-    frame('Care retainer — $250 / mo', 'Priority fixes, uptime checks, small updates.', 'RECURRING')
+    frame('Care retainer — from $250 / mo', 'Priority fixes, uptime checks, small updates. Compounding after launch.', 'RECURRING')
   );
 
   await writePng(
@@ -192,13 +238,10 @@ async function main() {
   );
 
   for (const post of insights) {
-    await writePng(
-      `insight-${post.slug}.png`,
-      frame(post.title, 'TradeHax Insights', post.category)
-    );
+    await writePng(`insight-${post.slug}.png`, frame(post.title, 'TradeHax Insights', post.category));
   }
 
-  console.log('Open Graph images generated in public/og/');
+  console.log('Open Graph images generated in public/og/ (1200×630 PNG)');
 }
 
 main().catch((err) => {
