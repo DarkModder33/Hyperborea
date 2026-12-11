@@ -12,6 +12,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/contact',
     '/insights',
     '/mail-in',
+    '/website-design-south-jersey',
+    '/website-design-philadelphia',
     '/privacy',
     '/terms',
     '/intelligence'
@@ -19,7 +21,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: `${SITE_URL}${path || '/'}`,
     lastModified: new Date(),
     changeFrequency: 'weekly' as const,
-    priority: path === '' ? 1 : 0.8
+    priority:
+      path === ''
+        ? 1
+        : path.includes('website-design')
+          ? 0.9
+          : 0.8
   }));
 
   const posts = insights.map((p) => ({
