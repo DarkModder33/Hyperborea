@@ -12,20 +12,28 @@ const defaultOg = ogImageFor('/');
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'TradeHax | Websites, automation & Care for service businesses',
+    default:
+      'TradeHax | Website Design & Automation — South Jersey & Greater Philadelphia',
     template: '%s | TradeHax'
   },
   description:
-    'We build revenue-generating websites, automations, and business systems. Flagship Growth System $1,500–$5,000. Care from $250/mo. Greater Philadelphia and remote.',
+    'Founder-led website builds, AI automation, and Care retainers for service businesses in South Jersey, Atlantic County, Egg Harbor Township, and Greater Philadelphia. Growth System $1,500–$5,000. Sites from $499. Care from $250/mo. Written scope in 24h.',
   keywords: [
-    'phone repair Philadelphia',
-    'mail-in phone repair',
-    'data recovery',
-    'custom website development',
-    'remote guitar lessons',
+    'website design South Jersey',
+    'website design Philadelphia',
+    'website design Egg Harbor Township',
+    'website design Atlantic County',
+    'website design Atlantic City',
+    'web developer South Jersey',
+    'small business website Philadelphia',
+    'AI automation South Jersey',
+    'business automation Philadelphia',
+    'Next.js website development',
+    'service business website',
     'TradeHax',
-    'website automation',
-    'service business website'
+    'mail-in phone repair',
+    'phone repair Philadelphia',
+    'data recovery South Jersey'
   ],
   authors: [{ name: "Michael O'Flaherty", url: SITE_URL }],
   creator: 'TradeHax',
@@ -45,9 +53,10 @@ export const metadata: Metadata = {
   },
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: 'TradeHax | Websites, automation & Care for service businesses',
+    title:
+      'TradeHax | Website Design & Automation — South Jersey & Greater Philadelphia',
     description:
-      'We build revenue-generating websites, automations, and business systems. Flagship Growth System $1,500–$5,000. Care from $250/mo. Greater Philadelphia and remote.',
+      'Founder-led website builds, AI automation, and Care retainers for service businesses in South Jersey and Greater Philadelphia. Written scope before invoice. 24h reply target.',
     url: SITE_URL,
     siteName: 'TradeHax',
     locale: 'en_US',
@@ -57,15 +66,16 @@ export const metadata: Metadata = {
         url: defaultOg,
         width: 1200,
         height: 630,
-        alt: 'TradeHax | Websites, automation & Care for service businesses'
+        alt: 'TradeHax | Website Design & Automation — South Jersey & Greater Philadelphia'
       }
     ]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'TradeHax | Websites, automation & Care for service businesses',
+    title:
+      'TradeHax | Website Design & Automation — South Jersey & Greater Philadelphia',
     description:
-      'We build revenue-generating websites, automations, and business systems. Flagship Growth System $1,500–$5,000. Care from $250/mo. Greater Philadelphia and remote.',
+      'Founder-led website builds, AI automation, and Care retainers for service businesses in South Jersey and Greater Philadelphia. Written scope before invoice.',
     images: [defaultOg]
   },
   formatDetection: { email: false, address: false, telephone: false }
