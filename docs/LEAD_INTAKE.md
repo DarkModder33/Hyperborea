@@ -1,0 +1,53 @@
+# TradeHax quote intake
+
+The static site posts quote requests to the independent `workers/lead-intake` Cloudflare Worker. The Worker validates and rate-limits requests, stores consented leads in D1, and queues a customer receipt plus an owner notification in a D1 outbox. A five-minute Cron Trigger delivers queued email through Resend. The flow does not create invoices, payment links, or checkout sessions; the customer must accept a written scope first.
+
+## Required accounts and configuration
+
+- A Cloudflare account with Workers and D1 access, and the `tradehax.net` zone if using a custom Worker domain. The Worker can initially use its `workers.dev` URL.
+- A Resend account with a verified sender domain and an API key. The configured `FROM_EMAIL` must be authorized by that account.
+- The `owner@tradehax.net` inbox (or another monitored `OWNER_EMAIL`) must be able to receive email.
+- Set the Cloudflare Pages build variable `NEXT_PUBLIC_LEAD_API_URL` to the Worker origin, without a trailing slash. The static site must be rebuilt after changing this value.
+
+## Create and deploy
+
+1. Create the D1 database and copy the returned ID into `workers/lead-intake/wrangler.jsonc`, replacing the all-zero placeholder:
+
+   ```powershell
+   npx wrangler d1 create tradehax-leads --config workers/lead-intake/wrangler.jsonc
+   ```
+
+2. Apply the schema and set the two server-only secrets:
+
+   ```powershell
+   npx wrangler d1 migrations apply tradehax-leads --remote --config workers/lead-intake/wrangler.jsonc
+   npx wrangler secret put RESEND_API_KEY --config workers/lead-intake/wrangler.jsonc
+   npx wrangler secret put RATE_LIMIT_SECRET --config workers/lead-intake/wrangler.jsonc
+   ```
+
+   `RATE_LIMIT_SECRET` should be a random value of at least 32 bytes. Never put either secret in the site build variables or source control. The Worker vars `FROM_EMAIL` and `OWNER_EMAIL` are non-secret routing settings and can be changed in its Wrangler config.
+
+3. Deploy the Worker, copy its `workers.dev` origin, set that as `NEXT_PUBLIC_LEAD_API_URL` in the Cloudflare Pages production build environment, and deploy a fresh static-site build:
+
+   ```powershell
+   npx wrangler deploy --config workers/lead-intake/wrangler.jsonc
+   ```
+
+   A custom domain such as `intake.tradehax.net` can be attached in Cloudflare after the zone and DNS are ready. Keep the form's exact allowed origins limited to `https://tradehax.net` and `https://www.tradehax.net`; update `PRODUCTION_ORIGINS` and its tests only if the canonical production site origins change.
+
+## Verification and operations
+
+- Run the offline Worker tests with `npm run test:lead-intake`. These use an in-memory D1 stub and mock email fetches; they do not call Cloudflare or send email.
+- After configuration, submit a deliberate smoke test using an inbox you control. Check for the confirmation, the owner notification, and two `sent` outbox rows. Do not use a customer's details for testing.
+- Inspect Worker errors with `npx wrangler tail --config workers/lead-intake/wrangler.jsonc`. Logs omit submitted names, addresses, phone numbers, and message content.
+- Inspect delivery failures with:
+
+  ```powershell
+  npx wrangler d1 execute tradehax-leads --remote --command "SELECT kind, status, attempts, last_error, created_at FROM email_outbox ORDER BY created_at DESC LIMIT 20" --config workers/lead-intake/wrangler.jsonc
+  ```
+
+  Permanent provider 4xx errors stop immediately; concurrent/idempotency conflicts and rate limits are retried, as are other failures, with backoff up to eight attempts. Fix the sender/API configuration and manually retry failed rows only after verifying that the provider did not deliver the message; use a new operational procedure rather than replaying a customer-facing message blindly.
+- The Worker allows five submissions per IP-derived keyed hash per hour, stores no raw IP with a lead, and deletes rate-limit keys after 24 hours. Lead records and their outbox metadata are deleted after 180 days.
+- Production CORS permits only the two HTTPS site origins above. Localhost is accepted only when `ENVIRONMENT` is explicitly set to `development`; never set that value on the production Worker.
+
+No Worker, D1 database, Resend account, domain, secret, or Pages setting has been created or changed by this repository change. Configure and deploy these separately when ready.
