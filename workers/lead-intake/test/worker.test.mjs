@@ -220,6 +220,19 @@ describe('lead intake worker', () => {
     assert.equal(database.leads.size, 0);
   });
 
+  it('fails closed without email delivery configuration and does not consume rate limits', async () => {
+    for (const setting of ['RESEND_API_KEY', 'FROM_EMAIL', 'OWNER_EMAIL']) {
+      const database = new FakeDatabase();
+      const env = makeEnv(database);
+      delete env[setting];
+      const response = await worker.fetch(request(validPayload), env);
+
+      assert.equal(response.status, 503);
+      assert.equal(database.rateCounts.size, 0);
+      assert.equal(database.leads.size, 0);
+    }
+  });
+
   it('rejects oversized bodies before rate-limit or lead writes', async () => {
     const database = new FakeDatabase();
     const payload = JSON.stringify({ ...validPayload, message: 'x'.repeat(13 * 1024) });

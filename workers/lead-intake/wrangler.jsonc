@@ -18,7 +18,7 @@
     {
       "binding": "LEADS_DB",
       "database_name": "tradehax-leads",
-      "database_id": "00000000000000000000000000000000",
+      "database_id": "e2440725-7770-4db2-95f9-8666e1d6d872",
       "migrations_dir": "migrations"
     }
   ]

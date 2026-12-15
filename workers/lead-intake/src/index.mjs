@@ -149,6 +149,9 @@ async function submitLead(request, env, origin, now) {
   if (!env.LEADS_DB || !env.RATE_LIMIT_SECRET) {
     return jsonResponse(origin, 503, { error: 'Lead intake is temporarily unavailable.' });
   }
+  if (!env.RESEND_API_KEY || !env.FROM_EMAIL || !env.OWNER_EMAIL) {
+    return jsonResponse(origin, 503, { error: 'Lead intake is temporarily unavailable.' });
+  }
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
     return jsonResponse(origin, 415, { error: 'Send the request as JSON.' });
   }

@@ -2,6 +2,10 @@
 
 The static site posts quote requests to the independent `workers/lead-intake` Cloudflare Worker. The Worker validates and rate-limits requests, stores consented leads in D1, and queues a customer receipt plus an owner notification in a D1 outbox. A five-minute Cron Trigger delivers queued email through Resend. The flow does not create invoices, payment links, or checkout sessions; the customer must accept a written scope first.
 
+## Current provisioning status
+
+The Cloudflare D1 database `tradehax-leads` is provisioned in ENAM with ID `e2440725-7770-4db2-95f9-8666e1d6d872`. Migration `0001_init.sql` has been applied and created `leads`, `email_outbox`, and `rate_limits`. The Worker has not been deployed. Resend sender/API configuration and the Cloudflare Pages `NEXT_PUBLIC_LEAD_API_URL` integration are not configured, so the public quote form is not yet connected to this intake service. The Worker returns `503` without storing a submission until `RESEND_API_KEY`, `FROM_EMAIL`, and `OWNER_EMAIL` are all configured.
+
 ## Required accounts and configuration
 
 - A Cloudflare account with Workers and D1 access, and the `tradehax.net` zone if using a custom Worker domain. The Worker can initially use its `workers.dev` URL.
@@ -9,18 +13,18 @@ The static site posts quote requests to the independent `workers/lead-intake` Cl
 - The `owner@tradehax.net` inbox (or another monitored `OWNER_EMAIL`) must be able to receive email.
 - Set the Cloudflare Pages build variable `NEXT_PUBLIC_LEAD_API_URL` to the Worker origin, without a trailing slash. The static site must be rebuilt after changing this value.
 
-## Create and deploy
+## Configure and deploy
 
-1. Create the D1 database and copy the returned ID into `workers/lead-intake/wrangler.jsonc`, replacing the all-zero placeholder:
+1. The D1 binding and schema are already provisioned for this environment. For a separate new environment only, create its D1 database, replace `database_id` in `workers/lead-intake/wrangler.jsonc` with the returned ID, then apply the migration:
 
    ```powershell
    npx wrangler d1 create tradehax-leads --config workers/lead-intake/wrangler.jsonc
+   npx wrangler d1 migrations apply tradehax-leads --remote --config workers/lead-intake/wrangler.jsonc
    ```
 
-2. Apply the schema and set the two server-only secrets:
+2. Before deploying, configure the verified Resend sender and set the two server-only secrets. The Worker intentionally rejects new submissions with `503` until these secrets and both email-address vars (`FROM_EMAIL`, `OWNER_EMAIL`) are present:
 
    ```powershell
-   npx wrangler d1 migrations apply tradehax-leads --remote --config workers/lead-intake/wrangler.jsonc
    npx wrangler secret put RESEND_API_KEY --config workers/lead-intake/wrangler.jsonc
    npx wrangler secret put RATE_LIMIT_SECRET --config workers/lead-intake/wrangler.jsonc
    ```
@@ -50,4 +54,4 @@ The static site posts quote requests to the independent `workers/lead-intake` Cl
 - The Worker allows five submissions per IP-derived keyed hash per hour, stores no raw IP with a lead, and deletes rate-limit keys after 24 hours. Lead records and their outbox metadata are deleted after 180 days.
 - Production CORS permits only the two HTTPS site origins above. Localhost is accepted only when `ENVIRONMENT` is explicitly set to `development`; never set that value on the production Worker.
 
-No Worker, D1 database, Resend account, domain, secret, or Pages setting has been created or changed by this repository change. Configure and deploy these separately when ready.
+D1 and its schema are provisioned, but no Worker deployment, Resend sender/API configuration, secret, custom domain, or Pages setting has been made. Configure the remaining items above when ready.
