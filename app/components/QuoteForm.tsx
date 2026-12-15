@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Wrench, Code2, Shield, Sparkles, Music, LineChart } from 'lucide-react';
 import { site } from '../../lib/site';
@@ -69,19 +69,26 @@ function QuoteFormInner() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [attempted, setAttempted] = useState(false);
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState('');
+  const [website, setWebsite] = useState('');
+  const idempotencyKey = useRef<string | null>(null);
+  const requestAbort = useRef<AbortController | null>(null);
+  const isMounted = useRef(true);
   const [form, setForm] = useState<QuoteFormData>({
     service: '',
     message: '',
     budget: '',
     name: '',
     email: '',
-    phone: ''
+    phone: '',
+    consent: false
   });
 
   useEffect(() => {
     const q = searchParams.get('q') || '';
     const service = searchParams.get('service') || '';
     const intent = readEstimateIntent();
+    idempotencyKey.current = null;
 
     let nextService = service;
     if (!nextService && intent?.icon === 'repair') nextService = 'Device / software repair';
@@ -105,7 +112,17 @@ function QuoteFormInner() {
     if (nextService) setStep(1);
   }, [searchParams]);
 
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      requestAbort.current?.abort();
+    };
+  }, []);
+
   function update<K extends keyof QuoteFormData>(key: K, value: QuoteFormData[K]) {
+    idempotencyKey.current = null;
+    setSubmissionError('');
     setForm((f) => ({ ...f, [key]: value }));
     // Clear field error as user edits
     setErrors((e) => {
@@ -152,10 +169,32 @@ function QuoteFormInner() {
       // Jump to first step that fails
       if (all.service) setStep(0);
       else if (all.message) setStep(1);
-      else if (all.name || all.email || all.phone) setStep(2);
+      else if (all.name || all.email || all.phone || all.consent) setStep(2);
       return;
     }
 
+    const configuredApiUrl = process.env.NEXT_PUBLIC_LEAD_API_URL?.trim();
+    let apiUrl = '';
+    try {
+      const endpoint = new URL(configuredApiUrl || '');
+      const isLocalDevelopment =
+        process.env.NODE_ENV === 'development' &&
+        ['localhost', '127.0.0.1'].includes(endpoint.hostname);
+      if (endpoint.pathname !== '/' || endpoint.search || endpoint.hash ||
+          (endpoint.protocol !== 'https:' && !isLocalDevelopment)) {
+        throw new Error('invalid endpoint');
+      }
+      apiUrl = endpoint.origin;
+    } catch {
+      setSubmissionError(
+        configuredApiUrl
+          ? 'The online intake endpoint is invalid. You can email the request directly instead.'
+          : 'Online intake is not configured yet. You can email the request directly instead.'
+      );
+      return;
+    }
+
+    setSubmissionError('');
     setStatus('sending');
     track('quote_submit', {
       service: form.service,
@@ -164,42 +203,43 @@ function QuoteFormInner() {
       wizard: true
     });
 
-    const data = new FormData();
-    data.set('_subject', 'TradeHax quote request');
-    data.set('_template', 'table');
-    data.set('_captcha', 'false');
-    data.set('name', form.name.trim());
-    data.set('email', form.email.trim());
-    data.set('phone', form.phone.trim());
-    data.set('service', form.service);
-    data.set('budget', form.budget || 'Not specified');
-    data.set(
-      'message',
-      [form.message.trim(), estimateNote ? `\nEstimate shown: ${estimateNote}` : ''].join('')
-    );
-
+    const controller = new AbortController();
+    requestAbort.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 20_000);
     try {
-      const res = await fetch(`https://formsubmit.co/ajax/${site.email}`, {
+      idempotencyKey.current ??= crypto.randomUUID();
+      const res = await fetch(`${apiUrl}/api/leads`, {
         method: 'POST',
-        headers: { Accept: 'application/json' },
-        body: data
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey.current
+        },
+        body: JSON.stringify({ ...form, estimateNote, website }),
+        signal: controller.signal
       });
-      if (!res.ok) throw new Error('submit failed');
+      if (!res.ok) {
+        if (res.status === 429) {
+          throw new Error('Too many requests were sent from this connection. Please wait a while and try again.');
+        }
+        throw new Error('We could not submit your request. Please retry or email us directly.');
+      }
+      if (!isMounted.current) return;
+      idempotencyKey.current = null;
       setStatus('sent');
-    } catch {
-      const body = [
-        `Name: ${form.name}`,
-        `Email: ${form.email}`,
-        `Phone: ${form.phone}`,
-        `Service: ${form.service}`,
-        `Budget: ${form.budget || 'Not specified'}`,
-        '',
-        form.message
-      ].join('\n');
-      window.location.href = `mailto:${site.email}?subject=${encodeURIComponent(
-        `Quote request — ${form.service || 'TradeHax'}`
-      )}&body=${encodeURIComponent(body)}`;
-      setStatus('sent');
+    } catch (error) {
+      if (!isMounted.current) return;
+      setSubmissionError(
+        error instanceof Error && error.name === 'AbortError'
+          ? 'The request timed out. It may have been received; retrying is safe.'
+          : error instanceof Error
+            ? error.message
+            : 'We could not submit your request. Please retry or email us directly.'
+      );
+      setStatus('idle');
+    } finally {
+      window.clearTimeout(timeout);
+      if (requestAbort.current === controller) requestAbort.current = null;
     }
   }
 
@@ -211,17 +251,21 @@ function QuoteFormInner() {
         </div>
         <p className="mt-4 text-xl font-semibold text-white">Request received</p>
         <p className="mt-3 text-sm text-white/55">
-          You get a written scope within about 24 hours. Urgent hardware? Text {site.phoneDisplay}.
+          We&apos;ll email a receipt and follow up with a written scope within about 24 hours. Nothing is charged
+          until you accept the written scope. Urgent hardware? Text {site.phoneDisplay}.
         </p>
         <button
           type="button"
           onClick={() => {
             setStatus('idle');
             setStep(0);
-            setForm({ service: '', message: '', budget: '', name: '', email: '', phone: '' });
+            setForm({ service: '', message: '', budget: '', name: '', email: '', phone: '', consent: false });
             setEstimateNote(null);
             setErrors({});
             setAttempted(false);
+            setSubmissionError('');
+            setWebsite('');
+            idempotencyKey.current = null;
           }}
           className="btn-ghost mt-6"
         >
@@ -428,6 +472,26 @@ function QuoteFormInner() {
               </p>
             )}
           </label>
+          <label className="flex items-start gap-3 text-sm text-white/65">
+            <input
+              type="checkbox"
+              checked={form.consent}
+              onChange={(e) => update('consent', e.target.checked)}
+              aria-invalid={Boolean(errors.consent)}
+              aria-describedby={errors.consent ? 'err-consent' : undefined}
+              className="mt-1 accent-[#00ff9f]"
+            />
+            <span>
+              I agree to be contacted using the details above about this request and to receive an automatic email
+              receipt. No marketing messages. See the{' '}
+              <a href="/privacy" className="text-[#00ff9f] underline">privacy policy</a>.
+              {errors.consent && (
+                <span id="err-consent" className="mt-2 block text-rose-400" role="alert">
+                  {errors.consent}
+                </span>
+              )}
+            </span>
+          </label>
         </div>
       )}
 
@@ -463,14 +527,33 @@ function QuoteFormInner() {
             </div>
           </dl>
           <p className="text-xs text-white/35">
-            Sends to {site.email}. No mailing list. Written scope before any invoice.
+            No mailing list. You will review a written scope before any invoice or checkout.
           </p>
         </div>
       )}
 
+      <label className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">
+        Leave this field empty
+        <input
+          name="website"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </label>
+
       {banner && step === 3 && (
         <p className="mt-4 text-sm text-rose-400" role="alert">
           {banner}
+        </p>
+      )}
+      {submissionError && (
+        <p className="mt-4 text-sm text-rose-300" role="alert">
+          {submissionError}{' '}
+          <a className="text-[#00ff9f] underline" href={`mailto:${site.email}`}>
+            Email {site.email}
+          </a>
         </p>
       )}
 
@@ -489,7 +572,7 @@ function QuoteFormInner() {
           </button>
         ) : (
           <button type="button" onClick={submit} disabled={status === 'sending'} className="btn-primary">
-            {status === 'sending' ? 'Sending…' : 'Request written scope'}
+            {status === 'sending' ? 'Sending…' : submissionError ? 'Retry request' : 'Request written scope'}
           </button>
         )}
       </div>

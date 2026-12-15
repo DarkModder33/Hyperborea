@@ -1,0 +1,25 @@
+{
+  "name": "tradehax-lead-intake",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "OWNER_EMAIL": "owner@tradehax.net",
+    "FROM_EMAIL": "TradeHax <leads@tradehax.net>"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "LEADS_DB",
+      "database_name": "tradehax-leads",
+      "database_id": "e2440725-7770-4db2-95f9-8666e1d6d872",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
