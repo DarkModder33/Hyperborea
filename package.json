@@ -6,7 +6,8 @@
     "dev": "next dev",
     "generate-og": "node scripts/generate-og.mjs",
     "build": "node scripts/generate-og.mjs && next build",
-    "start": "next start"
+    "start": "next start",
+    "test:lead-intake": "node --test workers/lead-intake/test/worker.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

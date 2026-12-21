@@ -18,6 +18,7 @@ export type QuoteFormData = {
   name: string;
   email: string;
   phone: string;
+  consent: boolean;
 };
 
 export type FieldErrors = Partial<Record<keyof QuoteFormData, string>>;
@@ -80,6 +81,10 @@ export function validateContact(data: QuoteFormData): FieldErrors {
     }
   }
 
+  if (!data.consent) {
+    errors.consent = 'Agree to be contacted about this request to continue.';
+  }
+
   return errors;
 }
 
@@ -108,7 +113,15 @@ export function validateStep(step: number, data: QuoteFormData): FieldErrors {
 }
 
 export function firstErrorMessage(errors: FieldErrors): string {
-  const order: (keyof QuoteFormData)[] = ['service', 'message', 'budget', 'name', 'email', 'phone'];
+  const order: (keyof QuoteFormData)[] = [
+    'service',
+    'message',
+    'budget',
+    'name',
+    'email',
+    'phone',
+    'consent'
+  ];
   for (const key of order) {
     if (errors[key]) return errors[key]!;
   }
