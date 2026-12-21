@@ -274,6 +274,7 @@ async function deliverOutbox(env, now) {
   `).bind(now, now).all();
 
   for (const row of due.results || []) {
+    const claimNow = Math.floor(Date.now() / 1000);
     const claim = await env.LEADS_DB.prepare(`
       UPDATE email_outbox
       SET status = 'sending', locked_until = ?
@@ -281,7 +282,7 @@ async function deliverOutbox(env, now) {
         AND ((status = 'pending' AND next_attempt_at <= ?)
           OR (status = 'sending' AND locked_until <= ?))
       RETURNING id
-    `).bind(now + 600, row.id, now, now).first();
+    `).bind(claimNow + 600, row.id, claimNow, claimNow).first();
     if (!claim) continue;
 
     try {
