@@ -222,6 +222,7 @@ function emailContent(row, env) {
   if (row.kind === 'confirmation') {
     return {
       to: [row.email],
+      reply_to: env.OWNER_EMAIL,
       subject: 'We received your TradeHax scope request',
       text: [
         `Hi ${row.name},`,
