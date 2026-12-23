@@ -8,11 +8,12 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
+    "DELIVERY_VERIFIED": "false",
     "OWNER_EMAIL": "owner@tradehax.net",
     "FROM_EMAIL": "TradeHax <leads@tradehax.net>"
   },
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": []
   },
   "d1_databases": [
     {
