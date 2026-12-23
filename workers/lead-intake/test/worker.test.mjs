@@ -317,3 +317,13 @@ describe('lead intake worker', () => {
     assert.ok(permanentDatabase.outbox.every((row) => row.lastError === 'provider_http_400'));
   });
 });
+
+it('reports readiness without exposing credentials or accepting unconfigured submissions', async () => {
+  const path = new Request('https://intake.tradehax.net/health');
+  const missing = await worker.fetch(path, { LEADS_DB: {}, RATE_LIMIT_SECRET: 'test' });
+  assert.equal(missing.status, 503);
+  assert.deepEqual(await missing.json(), {ok:false,db:true,deliveryConfigured:false,rateLimiterConfigured:true});
+  const ready = await worker.fetch(path, {LEADS_DB:{},RATE_LIMIT_SECRET:'test',RESEND_API_KEY:'test',FROM_EMAIL:'sender@example.invalid',OWNER_EMAIL:'owner@example.invalid'});
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), {ok:true,db:true,deliveryConfigured:true,rateLimiterConfigured:true});
+});

@@ -4,14 +4,14 @@ The static site posts quote requests to the independent `workers/lead-intake` Cl
 
 ## Current provisioning status
 
-The Cloudflare D1 database `tradehax-leads` is provisioned in ENAM with ID `e2440725-7770-4db2-95f9-8666e1d6d872`. Migration `0001_init.sql` has been applied and created `leads`, `email_outbox`, and `rate_limits`. The Worker has not been deployed. Resend sender/API configuration and the Cloudflare Pages `NEXT_PUBLIC_LEAD_API_URL` integration are not configured, so the public quote form is not yet connected to this intake service. The Worker returns `503` without storing a submission until `RESEND_API_KEY`, `FROM_EMAIL`, and `OWNER_EMAIL` are all configured.
+The Cloudflare D1 database `tradehax-leads` is provisioned in ENAM with ID `e2440725-7770-4db2-95f9-8666e1d6d872`. Migration `0001_init.sql` has been applied and created `leads`, `email_outbox`, and `rate_limits`. The Worker is deployed at `https://intake.tradehax.net` and bound to its D1 database. The rate-limit secret is provisioned. `GET /health` reports readiness without exposing credentials. Resend sender/API configuration and the static-site build variable `NEXT_PUBLIC_LEAD_API_URL` are not configured, so the public quote form is not yet connected to this intake service. The five-minute Cron Trigger remains inactive until delivery is configured. The Worker returns `503` without storing a submission until `RESEND_API_KEY`, `FROM_EMAIL`, and `OWNER_EMAIL` are all configured.
 
 ## Required accounts and configuration
 
 - A Cloudflare account with Workers and D1 access, and the `tradehax.net` zone if using a custom Worker domain. The Worker can initially use its `workers.dev` URL.
 - A Resend account with a verified sender domain and an API key. The configured `FROM_EMAIL` must be authorized by that account.
 - The `owner@tradehax.net` inbox (or another monitored `OWNER_EMAIL`) must be able to receive email.
-- Set the Cloudflare Pages build variable `NEXT_PUBLIC_LEAD_API_URL` to the Worker origin, without a trailing slash. The static site must be rebuilt after changing this value.
+- Set the static-site build variable `NEXT_PUBLIC_LEAD_API_URL` to the Worker origin, without a trailing slash. The static site must be rebuilt after changing this value.
 
 ## Configure and deploy
 
@@ -31,13 +31,13 @@ The Cloudflare D1 database `tradehax-leads` is provisioned in ENAM with ID `e244
 
    `RATE_LIMIT_SECRET` should be a random value of at least 32 bytes. Never put either secret in the site build variables or source control. The Worker vars `FROM_EMAIL` and `OWNER_EMAIL` are non-secret routing settings and can be changed in its Wrangler config.
 
-3. Deploy the Worker, copy its `workers.dev` origin, set that as `NEXT_PUBLIC_LEAD_API_URL` in the Cloudflare Pages production build environment, and deploy a fresh static-site build:
+3. Deploy the Worker, copy its `workers.dev` origin, set that as `NEXT_PUBLIC_LEAD_API_URL` in the Hyperborea production static-site build environment, and deploy a fresh static-site build:
 
    ```powershell
    npx wrangler deploy --config workers/lead-intake/wrangler.jsonc
    ```
 
-   A custom domain such as `intake.tradehax.net` can be attached in Cloudflare after the zone and DNS are ready. Keep the form's exact allowed origins limited to `https://tradehax.net` and `https://www.tradehax.net`; update `PRODUCTION_ORIGINS` and its tests only if the canonical production site origins change.
+   The custom domain `intake.tradehax.net` is already attached. Enable the five-minute Cron Trigger only after verifying the authorized email sender and successful delivery. Keep the form's exact allowed origins limited to `https://tradehax.net` and `https://www.tradehax.net`; update `PRODUCTION_ORIGINS` and its tests only if the canonical production site origins change.
 
 ## Verification and operations
 
@@ -54,4 +54,4 @@ The Cloudflare D1 database `tradehax-leads` is provisioned in ENAM with ID `e244
 - The Worker allows five submissions per IP-derived keyed hash per hour, stores no raw IP with a lead, and deletes rate-limit keys after 24 hours. Lead records and their outbox metadata are deleted after 180 days.
 - Production CORS permits only the two HTTPS site origins above. Localhost is accepted only when `ENVIRONMENT` is explicitly set to `development`; never set that value on the production Worker.
 
-D1 and its schema are provisioned, but no Worker deployment, Resend sender/API configuration, secret, custom domain, or Pages setting has been made. Configure the remaining items above when ready.
+D1, Worker, rate-limiting secret and custom domain are provisioned. Resend sender/API configuration, delivery verification, Cron Trigger and the public form build variable remain pending. Do not connect the form until health and delivery are verified.

@@ -341,6 +341,13 @@ export default {
     const origin = request.headers.get('origin') || '';
     const allowed = isAllowedOrigin(origin, env.ENVIRONMENT);
 
+    if (url.pathname === '/health' && request.method === 'GET') {
+      const db = Boolean(env.LEADS_DB);
+      const deliveryConfigured = Boolean(env.RESEND_API_KEY && env.FROM_EMAIL && env.OWNER_EMAIL);
+      const rateLimiterConfigured = Boolean(env.RATE_LIMIT_SECRET);
+      const ok = db && deliveryConfigured && rateLimiterConfigured;
+      return jsonResponse(allowed ? origin : null, ok ? 200 : 503, { ok, db, deliveryConfigured, rateLimiterConfigured });
+    }
     if (url.pathname !== '/api/leads') {
       return jsonResponse(allowed ? origin : null, 404, { error: 'Not found.' });
     }
