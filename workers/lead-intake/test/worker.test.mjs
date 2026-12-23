@@ -28,6 +28,7 @@ class FakeStatement {
   }
 
   async first() {
+    if (this.query.includes("sqlite_master")) return {table_count:3};
     if (this.query.includes('INSERT INTO rate_limits')) {
       const [clientHash, windowStart, limit] = this.values;
       const key = `${clientHash}:${windowStart}`;
@@ -137,6 +138,7 @@ function makeEnv(database = new FakeDatabase()) {
     LEADS_DB: database,
     RATE_LIMIT_SECRET: 'test-only-secret',
     RESEND_API_KEY: 'test-resend-key',
+    DELIVERY_VERIFIED: 'true',
     FROM_EMAIL: 'TradeHax <leads@example.com>',
     OWNER_EMAIL: 'owner@example.com',
     ENVIRONMENT: 'production'
@@ -221,7 +223,7 @@ describe('lead intake worker', () => {
   });
 
   it('fails closed without email delivery configuration and does not consume rate limits', async () => {
-    for (const setting of ['RESEND_API_KEY', 'FROM_EMAIL', 'OWNER_EMAIL']) {
+    for (const setting of ['RESEND_API_KEY', 'FROM_EMAIL', 'OWNER_EMAIL', 'DELIVERY_VERIFIED']) {
       const database = new FakeDatabase();
       const env = makeEnv(database);
       delete env[setting];
@@ -316,4 +318,21 @@ describe('lead intake worker', () => {
     assert.ok(permanentDatabase.outbox.every((row) => row.status === 'failed'));
     assert.ok(permanentDatabase.outbox.every((row) => row.lastError === 'provider_http_400'));
   });
+});
+
+it('reports readiness only after schema access and verified email delivery', async () => {
+  const path = new Request('https://intake.tradehax.net/health');
+  const env=makeEnv();
+  const missing = await worker.fetch(path, {...env,DELIVERY_VERIFIED:'false'});
+  assert.equal(missing.status, 503);
+  assert.deepEqual(await missing.json(), {ok:false,db:true,deliveryConfigured:false,rateLimiterConfigured:true});
+  const ready = await worker.fetch(path,env);
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), {ok:true,db:true,deliveryConfigured:true,rateLimiterConfigured:true});
+  const offline = await worker.fetch(path,{...env,LEADS_DB:{prepare(){throw new Error("database offline")}}});
+  assert.equal(offline.status,503);
+  assert.equal((await offline.json()).db,false);
+  const preflight = await worker.fetch(new Request(path.url,{method:"OPTIONS",headers:{Origin:origin}}),env);
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Methods"),"GET, OPTIONS");
 });

@@ -21,7 +21,7 @@ function isAllowedOrigin(origin, environment) {
   return environment === 'development' && /^http:\/\/(localhost|127\.0\.0\.1):300[0-1]$/.test(origin);
 }
 
-function jsonResponse(origin, status, body) {
+function jsonResponse(origin, status, body, methods = "POST, OPTIONS") {
   const headers = new Headers({
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
@@ -31,7 +31,7 @@ function jsonResponse(origin, status, body) {
   });
   if (origin && (PRODUCTION_ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1):300[0-1]$/.test(origin))) {
     headers.set('Access-Control-Allow-Origin', origin);
-    headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    headers.set('Access-Control-Allow-Methods', methods);
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key');
     headers.set('Access-Control-Max-Age', '600');
   }
@@ -145,11 +145,21 @@ async function consumeRateLimit(db, ipAddress, secret, now) {
   return result !== null;
 }
 
+function deliveryVerified(env) {
+  return env.DELIVERY_VERIFIED === 'true' && Boolean(env.RESEND_API_KEY && env.FROM_EMAIL && env.OWNER_EMAIL);
+}
+async function databaseReady(env) {
+  if (!env.LEADS_DB) return false;
+  try {
+    const row = await env.LEADS_DB.prepare("SELECT COUNT(*) AS table_count FROM sqlite_master WHERE type='table' AND name IN ('leads','email_outbox','rate_limits')").first();
+    return row?.table_count === 3;
+  } catch { return false; }
+}
 async function submitLead(request, env, origin, now) {
   if (!env.LEADS_DB || !env.RATE_LIMIT_SECRET) {
     return jsonResponse(origin, 503, { error: 'Lead intake is temporarily unavailable.' });
   }
-  if (!env.RESEND_API_KEY || !env.FROM_EMAIL || !env.OWNER_EMAIL) {
+  if (!deliveryVerified(env)) {
     return jsonResponse(origin, 503, { error: 'Lead intake is temporarily unavailable.' });
   }
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
@@ -258,7 +268,7 @@ function emailContent(row, env) {
 }
 
 async function deliverOutbox(env, now) {
-  if (!env.RESEND_API_KEY || !env.FROM_EMAIL || !env.OWNER_EMAIL) {
+  if (!deliveryVerified(env)) {
     console.error('Lead email delivery is not configured; outbox items remain pending.');
     return;
   }
@@ -326,6 +336,7 @@ async function deliverOutbox(env, now) {
 
 async function runScheduledWork(env, now) {
   if (!env.LEADS_DB) throw new Error('LEADS_DB binding is missing.');
+  if (!deliveryVerified(env)) return;
   await deliverOutbox(env, now);
   await env.LEADS_DB.prepare('DELETE FROM leads WHERE created_at < ?')
     .bind(now - LEAD_RETENTION_SECONDS)
@@ -341,6 +352,17 @@ export default {
     const origin = request.headers.get('origin') || '';
     const allowed = isAllowedOrigin(origin, env.ENVIRONMENT);
 
+    if (url.pathname === '/health' && request.method === 'OPTIONS') {
+      if (!allowed) return jsonResponse(null,403,{error:'Origin not allowed.'});
+      return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'600','Vary':'Origin','Cache-Control':'no-store'}});
+    }
+    if (url.pathname === '/health' && request.method === 'GET') {
+      const db = await databaseReady(env);
+      const deliveryConfigured = deliveryVerified(env);
+      const rateLimiterConfigured = Boolean(env.RATE_LIMIT_SECRET);
+      const ok = db && deliveryConfigured && rateLimiterConfigured;
+      return jsonResponse(allowed ? origin : null, ok ? 200 : 503, { ok, db, deliveryConfigured, rateLimiterConfigured }, "GET, OPTIONS");
+    }
     if (url.pathname !== '/api/leads') {
       return jsonResponse(allowed ? origin : null, 404, { error: 'Not found.' });
     }
